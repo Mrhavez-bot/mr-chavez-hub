@@ -1,3 +1,4 @@
+import CapWrap from "./CapWrap";
 import { useEffect, useRef, useState } from "react";
 import { useData } from "../context/DataContext";
 import { scoresApi } from "../lib/api";
@@ -112,7 +113,7 @@ export default function Scores({ ui, setUi }) {
       {!list.length ? (
         <div className="empty"><h3>No students in {g}</h3>Add students on the Students tab first.</div>
       ) : (
-        <div style={{ overflowX: "auto" }}>
+        <CapWrap>
           <table>
             <tbody>
               <tr><th className="stickyCol">Student</th>{SKILLS.map((s) => <th key={s}>{s}</th>)}<th>Overall Avg</th><th>Status</th></tr>
@@ -139,7 +140,7 @@ export default function Scores({ ui, setUi }) {
               })}
             </tbody>
           </table>
-        </div>
+        </CapWrap>
       )}
     </div>
   );
