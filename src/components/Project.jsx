@@ -1,3 +1,4 @@
+import CapWrap from "./CapWrap";
 import { useEffect, useRef, useState } from "react";
 import { useData } from "../context/DataContext";
 import { projectsApi } from "../lib/api";
@@ -347,7 +348,7 @@ export default function Project({ ui, setUi }) {
                   final={active ? liveFinalScore(active.id) : null} mode={mode}
                 />
               ) : (
-                <div style={{ overflowX: "auto" }}>
+                <CapWrap>
                   <table>
                     <tbody>
                       <tr>
@@ -373,7 +374,7 @@ export default function Project({ ui, setUi }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </CapWrap>
               )}
             </div>
           )}
