@@ -37,7 +37,7 @@ export default function Grades({ ui, setUi }) {
                     {showLP && <td>{fmtPct(gr.languagePortfolio)}</td>}
                     {extraCols.map((c) => <td key={c.id}>{fmtPct((gr.extras.find((x) => x.id === c.id) || {}).value)}</td>)}
                     <td>{hasProject ? (gr.project == null ? <span className="muted">Missing</span> : gr.project + "%") : <span className="muted">N/A</span>}</td>
-                    <td><b>{gr.final == null ? <span className="pill pillNA" title={"Missing: " + gr.missing.join(", ")}>Incomplete</span> : fmtPct(gr.final)}</b></td>
+                    <td><b>{gr.final == null ? <span className="pill pillNA" title={"Missing: " + gr.missing.join(", ")}>Incomplete</span> : fmtPct(gr.final)}</b>{gr.final != null && gr.bonus > 0 && <span className="muted" title={"Base " + gr.base + "% + " + gr.bonus + " pts from coins"}> (+{gr.bonus})</span>}</td>
                     <td>{gr.final == null ? <span className="pill pillNA">N/A</span> : <span className={"pill " + medalPillClass(gr.medal)}>{medalIcon(gr.medal)} {medalLabel(gr.medal)}</span>}</td>
                   </tr>
                 );
