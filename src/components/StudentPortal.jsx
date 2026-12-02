@@ -60,6 +60,22 @@ export default function StudentPortal({ ui, setUi }) {
   }
 
   const gr = computeGrade(data, me.id, me.group_name, period);
+  const rate = config?.coins_per_point || 5;
+  const convPeriod = config?.current_period || "Period 3";
+  const grConv = computeGrade(data, me.id, me.group_name, convPeriod);
+  const maxByCoins = Math.floor(me.coins / rate);
+  const maxByGrade = grConv.final == null ? maxByCoins : Math.max(0, Math.ceil(100 - grConv.final));
+  const maxPoints = Math.min(maxByCoins, maxByGrade);
+  async function convertPoints(pts) {
+    setMsg(null);
+    try {
+      await rewardsApi.convertAsStudent(pts, convPeriod);
+      setMsg({ type: "ok", text: `Converted ${pts * rate} ${currency} into +${pts} grade point${pts > 1 ? "s" : ""} for ${convPeriod}.` });
+      reload();
+    } catch (e) {
+      setMsg({ type: "err", text: e.message });
+    }
+  }
 
   return (
     <div>
@@ -80,7 +96,7 @@ export default function StudentPortal({ ui, setUi }) {
             <div className="stats">
               <div className="stat"><b>{me.coins}</b><span>{currency} balance</span></div>
               <div className="stat"><b>{me.group_name}</b><span>Group</span></div>
-              <div className="stat"><b>{gr.final == null ? "—" : gr.final + "%"} {gr.final == null ? "" : medalIcon(gr.medal)}</b><span>Final grade ({period})</span></div>
+              <div className="stat"><b>{gr.final == null ? "—" : gr.final + "%"} {gr.final == null ? "" : medalIcon(gr.medal)}</b><span>Final grade ({period}){gr.bonus > 0 ? ` · +${gr.bonus} from coins` : ""}</span></div>
             </div>
             <div className="grid">
               <div className="card"><b>Attendance</b><div style={{ fontSize: 22, color: "#ffc145", marginTop: 6 }}>{fmtPct(gr.attendance)}</div></div>
@@ -96,6 +112,19 @@ export default function StudentPortal({ ui, setUi }) {
             <h2>Reward Shop</h2>
             <div className="stats"><div className="stat"><b>{me.coins}</b><span>Your {currency}</span></div></div>
             {msg && <div className={"banner " + msg.type}>{msg.text}</div>}
+            <div className="card" style={{ marginBottom: 14 }}>
+              <div style={{ fontSize: 24 }}>🎓</div>
+              <div className="name">Convert {currency} to grade points</div>
+              <div className="muted" style={{ margin: "6px 0" }}>{rate} {currency} = +1 point on your {convPeriod} final grade (it never goes above 100).</div>
+              {grConv.final != null && <div className="small">Your {convPeriod} grade now: <b>{grConv.final}%</b>{grConv.bonus > 0 ? ` (includes +${grConv.bonus} from coins)` : ""}</div>}
+              <div className="row" style={{ marginTop: 10, marginBottom: 0 }}>
+                {[1, 2, 3].filter((n) => n <= maxPoints).map((n) => (
+                  <button key={n} className="teal" onClick={() => convertPoints(n)}>+{n} pt{n > 1 ? "s" : ""} ({n * rate} {currency})</button>
+                ))}
+                {maxPoints > 3 && <button className="teal" onClick={() => convertPoints(maxPoints)}>+{maxPoints} pts ({maxPoints * rate} {currency})</button>}
+                {maxPoints < 1 && <span className="muted">{maxByCoins < 1 ? `You need at least ${rate} ${currency}.` : "Your grade is already 100."}</span>}
+              </div>
+            </div>
             {rewards.filter((r) => r.active).length ? (
               <div className="grid">
                 {rewards.filter((r) => r.active).map((r) => {
@@ -115,9 +144,9 @@ export default function StudentPortal({ ui, setUi }) {
               <b>My purchase history</b>
               {purchases.filter((p) => p.student_id === me.id).length ? (
                 <table><tbody>
-                  <tr><th>Reward</th><th>Cost</th><th>Date</th></tr>
+                  <tr><th>Reward</th><th>Cost</th><th>Period</th><th>Date</th></tr>
                   {purchases.filter((p) => p.student_id === me.id).map((p) => (
-                    <tr key={p.id}><td>{p.reward_name}</td><td>¢ {p.cost}</td><td>{p.purchased_at?.slice(0, 10)}</td></tr>
+                    <tr key={p.id}><td>{p.reward_name}</td><td>¢ {p.cost}</td><td>{p.grade_points > 0 ? p.period : "—"}</td><td>{p.purchased_at?.slice(0, 10)}</td></tr>
                   ))}
                 </tbody></table>
               ) : <div className="muted" style={{ marginTop: 8 }}>No purchases yet.</div>}
