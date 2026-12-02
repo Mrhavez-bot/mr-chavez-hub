@@ -173,6 +173,13 @@ export function languagePortfolioPct(languagePortfolio, studentId, group, period
 // uses the teacher's configured weights (or the spec defaults if unset).
 // A component with 0% weight is excluded entirely: it neither contributes
 // to the score nor blocks the grade from being computed if it has no data.
+// Grade points bought with coins, for one student and period.
+export function bonusPoints(purchases, studentId, period) {
+  return (purchases || [])
+    .filter((p) => p.student_id === studentId && p.period === period && p.grade_points > 0)
+    .reduce((a, p) => a + Number(p.grade_points), 0);
+}
+
 export function computeGrade(data, studentId, group, period) {
   const { attendance, tasks, taskResults, scores, projects, criteria, projectResults, projectTeamMembers, projectTeamResults, languagePortfolio, config } = data;
   const att = attendancePct(attendance, studentId, group, period);
@@ -197,13 +204,16 @@ export function computeGrade(data, studentId, group, period) {
   if (!missing.length) {
     final = round1(parts.reduce((a, p) => a + p[1] * p[2], 0));
   }
+  const base = final;
+  const bonus = bonusPoints(data.purchases, studentId, period);
+  if (final != null && bonus > 0) final = Math.min(100, round1(final + bonus));
   let medal = null;
   if (final != null) {
     medal = final >= 90 ? "gold" : final >= 75 ? "silver" : final >= 60 ? "bronze" : "sad";
   }
   return {
     attendance: att, tasks: tsk, scores: scr, languagePortfolio: lp, project: proj.value,
-    extras, hasProject, weights, final, medal, missing
+    extras, hasProject, weights, base, bonus, final, medal, missing
   };
 }
 
