@@ -1,3 +1,4 @@
+import CapWrap from "./CapWrap";
 import { useEffect, useRef, useState } from "react";
 import { useData } from "../context/DataContext";
 import { extraApi } from "../lib/api";
@@ -124,7 +125,7 @@ export default function Extras({ ui, setUi }) {
       {!list.length ? <div className="empty"><h3>No students in {g}</h3></div>
         : !crits.length ? <div className="empty"><h3>No hay criterios extra para {g} · {p}</h3>Agrégalos arriba.</div>
         : (
-          <div style={{ overflowX: "auto" }}>
+          <CapWrap>
             <table><tbody>
               <tr>
                 <th className="stickyCol">Student</th>
@@ -146,7 +147,7 @@ export default function Extras({ ui, setUi }) {
                 </tr>
               ))}
             </tbody></table>
-          </div>
+          </CapWrap>
         )}
     </div>
   );
