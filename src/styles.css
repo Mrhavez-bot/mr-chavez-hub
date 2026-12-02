@@ -91,3 +91,12 @@ textarea{background:#242456;border:1px solid #2e2e68;color:#fff;border-radius:10
 .rubBtns{display:flex;gap:6px;flex-wrap:wrap}
 .rubBtns button{padding:6px 12px;border-radius:8px;cursor:pointer;background:transparent;border:1px solid #2dd4bf;color:#2dd4bf;font-weight:bold}
 .rubBtns button.on{background:#ffc145;color:#432b00;border-color:#ffc145}
+
+/* Capture tables: fixed header row + first column, scrollbar always visible */
+.capWrap{overflow:auto;border:1px solid #2e2e68;border-radius:10px}
+.capWrap table{margin-top:0}
+.capWrap th{position:sticky;top:0;background:#1b1b3a;z-index:2;box-shadow:0 2px 4px rgba(0,0,0,.35)}
+.capWrap th.stickyCol{left:0;z-index:4}
+.capWrap td.stickyCol{z-index:1}
+.moveBtn{background:transparent;border:1px solid #2e2e68;color:#a5a3d1;border-radius:6px;padding:1px 6px;font-size:11px;cursor:pointer;margin-left:4px}
+.moveBtn:disabled{opacity:.3;cursor:default}
