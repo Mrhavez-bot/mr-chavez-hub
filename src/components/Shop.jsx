@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PERIODS } from "../lib/constants";
 import { useData } from "../context/DataContext";
 import { rewardsApi } from "../lib/api";
 
@@ -9,6 +10,9 @@ export default function Shop() {
   const [rewardName, setRewardName] = useState("");
   const [rewardCost, setRewardCost] = useState(10);
   const [msg, setMsg] = useState(null);
+  const rate = config?.coins_per_point || 5;
+  const [convPoints, setConvPoints] = useState(1);
+  const [convPeriod, setConvPeriod] = useState(config?.current_period || "Period 3");
 
   const sorted = [...students].sort((a, b) => a.name.localeCompare(b.name));
 
@@ -22,6 +26,20 @@ export default function Shop() {
     refreshStudents();
     refreshRewards();
   }
+  async function convert() {
+    const s = students.find((x) => x.id === redeemStudent);
+    if (!s) { setMsg({ type: "err", text: "Pick a student first." }); return; }
+    const pts = Math.floor(Number(convPoints));
+    if (!(pts > 0)) { setMsg({ type: "err", text: "Enter at least 1 point." }); return; }
+    if (s.coins < pts * rate) { setMsg({ type: "err", text: `${s.name} needs ${pts * rate - s.coins} more ${currency}.` }); return; }
+    try {
+      await rewardsApi.convertAsTeacher(s.id, pts, convPeriod, rate);
+      setMsg({ type: "ok", text: `${s.name}: ${pts * rate} ${currency} → +${pts} grade point${pts > 1 ? "s" : ""} in ${convPeriod}.` });
+      refreshStudents();
+      refreshRewards();
+    } catch (e) { setMsg({ type: "err", text: e.message }); }
+  }
+  async function changePeriod(p, period) { await rewardsApi.updatePurchase(p.id, { period }); refreshRewards(); }
   async function addReward() {
     if (!rewardName.trim()) { alert("Enter a reward name."); return; }
     if (!(rewardCost > 0)) { alert("Cost must be a positive number."); return; }
@@ -55,6 +73,18 @@ export default function Shop() {
         </select>
       </div>
       {msg && <div className={"banner " + msg.type}>{msg.text}</div>}
+      <div className="section">
+        <b>🎓 Convert {currency} to grade points</b>
+        <div className="muted" style={{ marginTop: 4 }}>{rate} {currency} = 1 point added to the period's final grade (max 100). Uses the student selected above.</div>
+        <div className="row" style={{ marginTop: 10 }}>
+          <input type="number" min="1" style={{ maxWidth: 90 }} value={convPoints} onChange={(e) => setConvPoints(e.target.value)} />
+          <span className="muted">points = {Math.max(0, Math.floor(Number(convPoints) || 0)) * rate} {currency}</span>
+          <select value={convPeriod} onChange={(e) => setConvPeriod(e.target.value)} style={{ maxWidth: 140 }}>
+            {PERIODS.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+          <button className="teal" onClick={convert}>Convert</button>
+        </div>
+      </div>
       {rewards.length ? (
         <div className="grid">
           {rewards.map((r) => (
@@ -84,10 +114,15 @@ export default function Shop() {
         <b>Purchase history</b>
         {purchases.length ? (
           <table><tbody>
-            <tr><th>Reward</th><th>Student</th><th>Group</th><th>Cost</th><th>Date</th></tr>
-            {purchases.slice(0, 15).map((p) => {
+            <tr><th>Reward</th><th>Student</th><th>Group</th><th>Cost</th><th>Grade period</th><th>Date</th></tr>
+            {purchases.slice(0, 30).map((p) => {
               const s = students.find((x) => x.id === p.student_id);
-              return <tr key={p.id}><td>{p.reward_name}</td><td>{s ? s.name : "—"}</td><td>{s ? s.group_name : p.group_name}</td><td>¢ {p.cost}</td><td>{p.purchased_at?.slice(0, 10)}</td></tr>;
+              return <tr key={p.id}><td>{p.reward_name}</td><td>{s ? s.name : "—"}</td><td>{s ? s.group_name : p.group_name}</td><td>¢ {p.cost}</td><td>{p.grade_points > 0 ? (
+                <select value={p.period || ""} onChange={(e) => changePeriod(p, e.target.value)}>
+                  <option value="">—</option>
+                  {PERIODS.map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+              ) : "—"}</td><td>{p.purchased_at?.slice(0, 10)}</td></tr>;
             })}
           </tbody></table>
         ) : <div className="muted" style={{ marginTop: 8 }}>No purchases yet.</div>}
