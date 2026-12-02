@@ -4,6 +4,7 @@ import { tasksApi } from "../lib/api";
 import { TASK_STATUSES, TASK_PCT } from "../lib/constants";
 import { saveDraft, loadDraft, clearDraft } from "../lib/draftStorage";
 import GroupPeriodPicker from "./GroupPeriodPicker";
+import CapWrap from "./CapWrap";
 
 function round1(n) { return Math.round(n * 10) / 10; }
 
@@ -13,7 +14,9 @@ export default function Tasks({ ui, setUi }) {
   const [title, setTitle] = useState("");
   const g = ui.group, p = ui.period;
   const list = students.filter((s) => s.group_name === g);
-  const groupTasks = tasks.filter((t) => t.group_name === g && t.period === p);
+  const groupTasks = tasks
+    .filter((t) => t.group_name === g && t.period === p)
+    .sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || String(a.created_at).localeCompare(String(b.created_at)));
   const draftKey = `tasks:${g}:${p}`;
 
   // pending[taskId][studentId] = status ("" means not set)
@@ -61,9 +64,24 @@ export default function Tasks({ ui, setUi }) {
   async function addTask() {
     if (!title.trim()) { alert("Enter a task title."); return; }
     if (dirty && !confirm("Tienes cambios sin guardar. ¿Agregar el task de todos modos? (tus cambios actuales se perderán)")) return;
-    await tasksApi.create(title.trim(), g, p);
+    const nextPos = groupTasks.reduce((m, t) => Math.max(m, t.position || 0), groupTasks.length) + 1;
+    await tasksApi.create(title.trim(), g, p, nextPos);
     setTitle("");
     refreshTasks();
+  }
+  async function moveTask(index, dir) {
+    const j = index + dir;
+    if (j < 0 || j >= groupTasks.length) return;
+    const order = groupTasks.map((t) => t.id);
+    [order[index], order[j]] = [order[j], order[index]];
+    const updates = order.map((id, i) => ({ id, position: i + 1 }))
+      .filter((u) => (groupTasks.find((t) => t.id === u.id) || {}).position !== u.position);
+    try {
+      await tasksApi.setOrder(updates);
+      refreshTasks();
+    } catch (e) {
+      setMsg({ type: "err", text: "No se pudo reordenar: ejecuta primero migration_009_task_order.sql en Supabase. (" + e.message + ")" });
+    }
   }
   async function removeTask(id) {
     if (!confirm("Delete this task and its results? This cannot be undone.")) return;
@@ -135,14 +153,16 @@ export default function Tasks({ ui, setUi }) {
       ) : !groupTasks.length ? (
         <div className="empty"><h3>No tasks yet for {g} · {p}</h3>Add one above.</div>
       ) : (
-        <div style={{ overflowX: "auto" }}>
+        <CapWrap>
           <table>
             <tbody>
               <tr>
                 <th className="stickyCol">Student</th>
-                {groupTasks.map((t) => (
+                {groupTasks.map((t, i) => (
                   <th key={t.id}>
                     {t.title}
+                    <button className="moveBtn" disabled={i === 0} title="Mover a la izquierda" onClick={() => moveTask(i, -1)}>◀</button>
+                    <button className="moveBtn" disabled={i === groupTasks.length - 1} title="Mover a la derecha" onClick={() => moveTask(i, 1)}>▶</button>
                     <button className="danger" style={{ marginLeft: 6, padding: "2px 6px", fontSize: 11 }} onClick={() => removeTask(t.id)}>✕</button>
                   </th>
                 ))}
@@ -167,7 +187,7 @@ export default function Tasks({ ui, setUi }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </CapWrap>
       )}
     </div>
   );
