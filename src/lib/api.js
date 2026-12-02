@@ -118,6 +118,23 @@ export const rewardsApi = {
   // Student redeeming for themselves — goes through a security-definer RPC
   // so a student can never write coins/purchases directly (see schema.sql).
   redeemAsStudent: (rewardId) => unwrap(supabase.rpc("redeem_reward", { p_reward_id: rewardId })),
+  // Coins -> grade points (rate and default period live in app_config).
+  convertAsStudent: (points, period) => unwrap(supabase.rpc("redeem_grade_points", { p_points: points, p_period: period || null })),
+  convertAsTeacher: async (studentId, points, period, rate) => {
+    const student = await unwrap(supabase.from("students").select("coins, group_name").eq("id", studentId).single());
+    const cost = points * rate;
+    if (student.coins < cost) throw new Error("Insufficient balance");
+    await unwrap(supabase.from("students").update({ coins: student.coins - cost }).eq("id", studentId));
+    await unwrap(supabase.from("reward_purchases").insert({
+      student_id: studentId, reward_id: null, reward_name: "Grade points (+" + points + ")",
+      cost, group_name: student.group_name, grade_points: points, period
+    }));
+    await unwrap(supabase.from("transactions").insert({
+      student_id: studentId, group_name: student.group_name, amount: -cost,
+      type: "redeem", reason: "Converted to grade points: +" + points + " (" + period + ")"
+    }));
+  },
+  updatePurchase: (id, fields) => unwrap(supabase.from("reward_purchases").update(fields).eq("id", id)),
   purchases: () => all("reward_purchases", [["purchased_at", false], ["id", true]])
 };
 
