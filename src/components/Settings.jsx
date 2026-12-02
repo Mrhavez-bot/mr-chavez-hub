@@ -11,6 +11,8 @@ export default function Settings() {
   const [currencyName, setCurrencyName] = useState(config?.currency_name || "");
   const [welcomeVideoUrl, setWelcomeVideoUrl] = useState(config?.welcome_video_url || "");
   const [spotifyUrl, setSpotifyUrl] = useState(config?.spotify_playlist_url || "");
+  const [coinsPerPoint, setCoinsPerPoint] = useState(config?.coins_per_point ?? 5);
+  const [currentPeriod, setCurrentPeriod] = useState(config?.current_period || "Period 3");
   const [msg, setMsg] = useState(null);
   const [msg2, setMsg2] = useState(null);
   const [msg3, setMsg3] = useState(null);
@@ -30,7 +32,12 @@ export default function Settings() {
       setMsg({ type: "err", text: "App name, header message and currency name cannot be empty." });
       return;
     }
-    await configApi.update({ app_name: appName.trim(), header_message: headerMessage.trim(), currency_name: currencyName.trim() });
+    const rate = Math.round(Number(coinsPerPoint));
+    if (!(rate > 0)) {
+      setMsg({ type: "err", text: "Coins per grade point must be a positive whole number." });
+      return;
+    }
+    await configApi.update({ app_name: appName.trim(), header_message: headerMessage.trim(), currency_name: currencyName.trim(), coins_per_point: rate, current_period: currentPeriod });
     setMsg({ type: "ok", text: "Settings saved." });
     reload();
   }
@@ -91,6 +98,12 @@ export default function Settings() {
         <input value={headerMessage} onChange={(e) => setHeaderMessage(e.target.value)} />
         <label className="flabel" style={{ marginTop: 10 }}>Currency name</label>
         <input value={currencyName} onChange={(e) => setCurrencyName(e.target.value)} />
+        <label className="flabel" style={{ marginTop: 10 }}>Coins needed for 1 grade point</label>
+        <input type="number" min="1" style={{ maxWidth: 120 }} value={coinsPerPoint} onChange={(e) => setCoinsPerPoint(e.target.value)} />
+        <label className="flabel" style={{ marginTop: 10 }}>Period that receives new grade points</label>
+        <select value={currentPeriod} onChange={(e) => setCurrentPeriod(e.target.value)}>
+          {PERIODS.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
         <div style={{ marginTop: 14 }}><button className="primary" onClick={save}>Save settings</button></div>
         {msg && <div className={"banner " + msg.type}>{msg.text}</div>}
       </div>
