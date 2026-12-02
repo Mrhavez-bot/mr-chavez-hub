@@ -167,9 +167,21 @@ export const attendanceApi = {
 
 /* ---------- Tasks ---------- */
 export const tasksApi = {
-  list: () => all("tasks"),
-  create: (title, group_name, period) =>
-    unwrap(supabase.from("tasks").insert({ title, group_name, period }).select().single()),
+  // Ordered by the teacher's position, then by creation (capture) order.
+  // Falls back to creation order if migration_009 has not been run yet.
+  list: async () => {
+    try { return await all("tasks", [["position", true], ["created_at", true], ["id", true]]); }
+    catch (e) { return all("tasks", [["created_at", true], ["id", true]]); }
+  },
+  create: async (title, group_name, period, position) => {
+    try {
+      return await unwrap(supabase.from("tasks").insert({ title, group_name, period, position }).select().single());
+    } catch (e) {
+      return unwrap(supabase.from("tasks").insert({ title, group_name, period }).select().single());
+    }
+  },
+  // updates = [{id, position}] — only the tasks whose position changed
+  setOrder: (updates) => Promise.all(updates.map((u) => unwrap(supabase.from("tasks").update({ position: u.position }).eq("id", u.id)))),
   remove: (id) => unwrap(supabase.from("tasks").delete().eq("id", id)),
   results: () => all("task_results"),
   setResult: (task_id, student_id, status) =>
