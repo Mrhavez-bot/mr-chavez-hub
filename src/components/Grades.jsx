@@ -1,3 +1,4 @@
+import CapWrap from "./CapWrap";
 import { useData } from "../context/DataContext";
 import { computeGrade, fmtPct, medalIcon, medalLabel, medalPillClass, projectForGroupPeriod, resolveWeights, weightsText } from "../lib/calc";
 import GroupPeriodPicker from "./GroupPeriodPicker";
@@ -23,6 +24,7 @@ export default function Grades({ ui, setUi }) {
         <div className="empty"><h3>No students in {g}</h3></div>
       ) : (
         <>
+          <CapWrap>
           <table>
             <tbody>
               <tr><th>Student</th><th>Attendance</th><th>Tasks</th><th>Exam</th>{showLP && <th>Language Portfolio</th>}{extraCols.map((c) => <th key={c.id}>{c.name}</th>)}<th>Project</th><th>Final Grade</th><th>Medal</th></tr>
@@ -44,6 +46,7 @@ export default function Grades({ ui, setUi }) {
               })}
             </tbody>
           </table>
+          </CapWrap>
           <div className="small" style={{ marginTop: 10 }}>
             Attendance credit: Present = full, Late = half, Absent = none. "Incomplete" means one or more required components have no data yet for this student in this period — it is never silently scored as 0.
           </div>
