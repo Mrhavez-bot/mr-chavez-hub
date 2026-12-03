@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import {
   configApi, studentsApi, rewardsApi, transactionsApi,
   attendanceApi, tasksApi, scoresApi, projectsApi,
-  announcementsApi, surveysApi, languagePortfolioApi, periodWeightsApi, extraApi
+  announcementsApi, surveysApi, languagePortfolioApi, periodWeightsApi, extraApi, examConfigApi
 } from "../lib/api";
 import { useAuth } from "./AuthContext";
 
@@ -13,7 +13,7 @@ const EMPTY = {
   attendance: [], tasks: [], taskResults: [], scores: [],
   projects: [], criteria: [], projectResults: [], projectTeams: [], projectTeamMembers: [], projectTeamResults: [],
   announcements: [], surveys: [], surveyVotes: [], languagePortfolio: [],
-  periodWeights: [], extraCriteria: [], extraResults: []
+  periodWeights: [], extraCriteria: [], extraResults: [], examConfig: []
 };
 
 export function DataProvider({ children }) {
@@ -36,21 +36,21 @@ export function DataProvider({ children }) {
       attendance, tasks, taskResults, scores, projects, criteria, projectResults,
       projectTeams, projectTeamMembers, projectTeamResults,
       announcements, surveys, surveyVotes, languagePortfolio,
-      periodWeights, extraCriteria, extraResults
+      periodWeights, extraCriteria, extraResults, examConfig
     ] = await Promise.all([
       configApi.get(), studentsApi.list(), rewardsApi.list(), rewardsApi.purchases(), transactionsApi.list(),
       attendanceApi.list(), tasksApi.list(), tasksApi.results(), scoresApi.list(),
       projectsApi.list(), projectsApi.criteria(), projectsApi.results(),
       projectsApi.teams(), projectsApi.teamMembers(), projectsApi.teamResults(),
       announcementsApi.list(), surveysApi.list(), surveysApi.votes(), languagePortfolioApi.list(),
-      periodWeightsApi.list(), extraApi.criteria(), extraApi.results()
+      periodWeightsApi.list(), extraApi.criteria(), extraApi.results(), examConfigApi.list()
     ]);
     setData({
       config, students, rewards, purchases, transactions,
       attendance, tasks, taskResults, scores, projects, criteria, projectResults,
       projectTeams, projectTeamMembers, projectTeamResults,
       announcements, surveys, surveyVotes, languagePortfolio,
-      periodWeights, extraCriteria, extraResults
+      periodWeights, extraCriteria, extraResults, examConfig
     });
     } catch (e) {
       setLoadError(e && e.message ? e.message : String(e));
@@ -70,8 +70,8 @@ export function DataProvider({ children }) {
     setData((d) => ({ ...d, tasks, taskResults }));
   }, []);
   const refreshScores = useCallback(async () => {
-    const scores = await scoresApi.list();
-    setData((d) => ({ ...d, scores }));
+    const [scores, examConfig] = await Promise.all([scoresApi.list(), examConfigApi.list()]);
+    setData((d) => ({ ...d, scores, examConfig }));
   }, []);
   const refreshProjects = useCallback(async () => {
     const [projects, criteria, projectResults, projectTeams, projectTeamMembers, projectTeamResults] = await Promise.all([
