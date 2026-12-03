@@ -304,6 +304,13 @@ export const periodWeightsApi = {
   remove: (period) => unwrap(supabase.from("period_weights").delete().eq("period", period))
 };
 
+export const examConfigApi = {
+  // Returns [] if migration_010 has not been run yet, so the app keeps working.
+  list: async () => { try { return await unwrap(supabase.from("exam_config").select("*")); } catch (e) { return []; } },
+  save: (group_name, period, mode, skills) =>
+    unwrap(supabase.from("exam_config").upsert({ group_name, period, mode, skills }, { onConflict: "group_name,period" }))
+};
+
 export const extraApi = {
   criteria: () => unwrap(supabase.from("extra_criteria").select("*").order("created_at")),
   createCriterion: (period, name, max_points, group_name) =>

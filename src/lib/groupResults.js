@@ -3,7 +3,7 @@
 // exactly the same numbers. Students with no data are left out of averages,
 // never counted as 0.
 import { SKILLS, TASK_STATUSES, TASK_PCT } from "./constants.js";
-import { projectForGroupPeriod, projectPct, scoresDetail, scoresPct, taskPct } from "./calc.js";
+import { projectForGroupPeriod, projectPct, scoresDetail, scoresPct, taskPct, examSetup, examColumns } from "./calc.js";
 
 const round1 = (n) => Math.round(n * 10) / 10;
 export function avg(arr) {
@@ -58,10 +58,11 @@ export function buildGroupResults(data, group, period) {
   }
 
   // ---------------- Exam
-  const examRows = students.map((s) => ({ id: s.id, label: s.name, values: scoresDetail(data.scores, s.id, group, period), avg: scoresPct(data.scores, s.id, group, period) }));
+  const examRows = students.map((s) => ({ id: s.id, label: s.name, values: scoresDetail(data.scores, s.id, group, period), avg: scoresPct(data.scores, s.id, group, period, data.examConfig) }));
+  const examCols = examColumns(examSetup(data.examConfig, group, period));
   const exam = {
-    skills: SKILLS, rows: examRows,
-    avgBySkill: SKILLS.map((sk) => avg(examRows.map((r) => (r.values[sk] == null ? null : r.values[sk])))),
+    skills: examCols, rows: examRows,
+    avgBySkill: examCols.map((sk) => avg(examRows.map((r) => (r.values[sk] == null ? null : r.values[sk])))),
     avg: avg(examRows.map((r) => r.avg))
   };
 

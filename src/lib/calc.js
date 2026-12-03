@@ -1,7 +1,7 @@
 // Pure calculation engine — no Supabase, no DOM. Same functions are used by
 // the Grades tab, Dashboard, Reports, and Excel/PDF export, so there is a
 // single source of truth for every number the app shows.
-import { SKILLS, TASK_PCT } from "./constants.js";
+import { SKILLS, TASK_PCT, EXAM_OVERALL } from "./constants.js";
 
 function round1(n) {
   return Math.round(n * 10) / 10;
@@ -52,9 +52,21 @@ export function scoresDetail(scores, studentId, group, period) {
   recs.forEach((r) => (map[r.skill] = r.value));
   return map;
 }
-export function scoresPct(scores, studentId, group, period) {
+// Exam setup for a group + period: {mode: "skills"|"overall", skills: [...]}.
+// No saved setup = all skills (the original behaviour).
+export function examSetup(examConfig, group, period) {
+  const c = (examConfig || []).find((x) => x.group_name === group && x.period === period);
+  if (!c) return { mode: "skills", skills: SKILLS };
+  const skills = SKILLS.filter((sk) => (c.skills || []).includes(sk));
+  return { mode: c.mode === "overall" ? "overall" : "skills", skills: skills.length ? skills : SKILLS };
+}
+// Columns captured for this exam
+export function examColumns(setup) {
+  return setup.mode === "overall" ? [EXAM_OVERALL] : setup.skills;
+}
+export function scoresPct(scores, studentId, group, period, examConfig) {
   const map = scoresDetail(scores, studentId, group, period);
-  const vals = SKILLS.map((sk) => map[sk]).filter((v) => v != null);
+  const vals = examColumns(examSetup(examConfig, group, period)).map((sk) => map[sk]).filter((v) => v != null);
   if (!vals.length) return null;
   return round1(vals.reduce((a, b) => a + b, 0) / vals.length);
 }
@@ -184,7 +196,7 @@ export function computeGrade(data, studentId, group, period) {
   const { attendance, tasks, taskResults, scores, projects, criteria, projectResults, projectTeamMembers, projectTeamResults, languagePortfolio, config } = data;
   const att = attendancePct(attendance, studentId, group, period);
   const tsk = taskPct(tasks, taskResults, studentId, group, period);
-  const scr = scoresPct(scores, studentId, group, period);
+  const scr = scoresPct(scores, studentId, group, period, data.examConfig);
   const lp = languagePortfolioPct(languagePortfolio, studentId, group, period);
   const proj = projectPct(projects, criteria, projectResults, studentId, group, period, { teamMembers: projectTeamMembers, teamResults: projectTeamResults });
   const hasProject = proj.exists;

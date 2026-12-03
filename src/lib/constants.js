@@ -9,3 +9,5 @@ export const TASK_STATUSES = [
   ["Not Submitted", 0]
 ];
 export const TASK_PCT = Object.fromEntries(TASK_STATUSES);
+
+export const EXAM_OVERALL = "Overall";
