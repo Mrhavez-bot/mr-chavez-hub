@@ -3,7 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
 import { rewardsApi } from "../lib/api";
 import { PERIODS, SKILLS } from "../lib/constants";
-import { computeGrade, weightsText, fmtPct, medalIcon, medalLabel, attendanceStats, taskPct, scoresDetail, scoresPct, projectForGroupPeriod, projectPct, languagePortfolioPct } from "../lib/calc";
+import { computeGrade, weightsText, fmtPct, medalIcon, medalLabel, attendanceStats, taskPct, scoresDetail, scoresPct, examSetup, examColumns, projectForGroupPeriod, projectPct, languagePortfolioPct } from "../lib/calc";
 import { bandOf } from "../lib/rubric";
 import SpotifyPlayer from "./SpotifyPlayer";
 import WelcomeVideoModal from "./WelcomeVideoModal";
@@ -199,10 +199,10 @@ export default function StudentPortal({ ui, setUi }) {
             <div>
               <h2>My Exam</h2>
               <PeriodPicker period={period} setPeriod={setPeriod} />
-              <div className="stats"><div className="stat"><b>{fmtPct(scoresPct(data.scores, me.id, me.group_name, period))}</b><span>Overall Average</span></div></div>
+              <div className="stats"><div className="stat"><b>{fmtPct(scoresPct(data.scores, me.id, me.group_name, period, data.examConfig))}</b><span>Overall Average</span></div></div>
               <table><tbody>
-                <tr><th>Skill</th><th>Score</th></tr>
-                {SKILLS.map((sk) => <tr key={sk}><td>{sk}</td><td>{map[sk] == null ? <span className="muted">Not evaluated</span> : map[sk] + "%"}</td></tr>)}
+                <tr><th>{examSetup(data.examConfig, me.group_name, period).mode === "overall" ? "Exam" : "Skill"}</th><th>Score</th></tr>
+                {examColumns(examSetup(data.examConfig, me.group_name, period)).map((sk) => <tr key={sk}><td>{sk === "Overall" ? "Overall exam grade" : sk}</td><td>{map[sk] == null ? <span className="muted">Not evaluated</span> : map[sk] + "%"}</td></tr>)}
               </tbody></table>
             </div>
           );

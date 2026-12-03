@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useData } from "../context/DataContext";
 import { GROUPS, PERIODS, SKILLS } from "../lib/constants";
-import { attendanceStats, taskPct, scoresDetail, scoresPct, projectPct, computeGrade, fmtPct, medalIcon } from "../lib/calc";
+import { attendanceStats, taskPct, scoresDetail, scoresPct, examSetup, examColumns, projectPct, computeGrade, fmtPct, medalIcon } from "../lib/calc";
 import { exportReportExcel, exportGroupResultsExcel } from "../lib/excel";
 import GroupResultsReport from "./GroupResultsReport";
 import BarChart from "./BarChart";
@@ -32,7 +32,7 @@ export default function Reports() {
         return stats ? stats.score : null;
       }));
       const tsk = avg(list.map((s) => taskPct(data.tasks, data.taskResults, s.id, g, period)));
-      const scr = avg(list.map((s) => scoresPct(data.scores, s.id, g, period)));
+      const scr = avg(list.map((s) => scoresPct(data.scores, s.id, g, period, data.examConfig)));
       return { group: g, count: list.length, att, tsk, scr };
     });
     return (
@@ -77,7 +77,7 @@ export default function Reports() {
     const rows = list.map((s) => {
       const att = attendanceStats(data.attendance, s.id, group, period);
       const tsk = taskPct(data.tasks, data.taskResults, s.id, group, period);
-      const scr = scoresPct(data.scores, s.id, group, period);
+      const scr = scoresPct(data.scores, s.id, group, period, data.examConfig);
       const proj = projectPct(data.projects, data.criteria, data.projectResults, s.id, group, period, { teamMembers: data.projectTeamMembers, teamResults: data.projectTeamResults });
       const gr = computeGrade(data, s.id, group, period);
       if (gr.medal) medalCounts[gr.medal]++;
@@ -118,7 +118,7 @@ export default function Reports() {
     const att = attendanceStats(data.attendance, s.id, g, period);
     const tsk = taskPct(data.tasks, data.taskResults, s.id, g, period);
     const map = scoresDetail(data.scores, s.id, g, period);
-    const scr = scoresPct(data.scores, s.id, g, period);
+    const scr = scoresPct(data.scores, s.id, g, period, data.examConfig);
     const proj = projectPct(data.projects, data.criteria, data.projectResults, s.id, g, period, { teamMembers: data.projectTeamMembers, teamResults: data.projectTeamResults });
     const gr = computeGrade(data, s.id, g, period);
     const groupTasks = data.tasks.filter((t) => t.group_name === g && t.period === period);
@@ -149,7 +149,7 @@ export default function Reports() {
             </tbody></table>
           ) : <div className="muted" style={{ marginTop: 8 }}>No tasks for {g} · {period}.</div>}
         </div>
-        <div className="section"><b>Exam skills</b><BarChart pairs={SKILLS.map((sk) => [sk.split(" ")[0], map[sk] == null ? null : map[sk]])} /></div>
+        <div className="section"><b>Exam skills</b><BarChart pairs={examColumns(examSetup(data.examConfig, g, period)).map((sk) => [sk.split(" ")[0], map[sk] == null ? null : map[sk]])} /></div>
         {att && <div className="section"><b>Attendance breakdown</b><BarChart pairs={[["Present", att.presentPct], ["Late", att.latePct], ["Absent", att.absentPct]]} colors={["#2dd4bf", "#ffc145", "#ff6b6b"]} /></div>}
       </>
     );

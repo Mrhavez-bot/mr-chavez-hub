@@ -1,19 +1,22 @@
 import CapWrap from "./CapWrap";
 import { useEffect, useRef, useState } from "react";
 import { useData } from "../context/DataContext";
-import { scoresApi } from "../lib/api";
+import { scoresApi, examConfigApi } from "../lib/api";
 import { SKILLS } from "../lib/constants";
-import { scoresDetail } from "../lib/calc";
+import { scoresDetail, examSetup, examColumns } from "../lib/calc";
 import { saveDraft, loadDraft, clearDraft } from "../lib/draftStorage";
 import GroupPeriodPicker from "./GroupPeriodPicker";
 
 function round1(n) { return Math.round(n * 10) / 10; }
 
 export default function Scores({ ui, setUi }) {
-  const { students, scores, refreshScores } = useData();
+  const { students, scores, examConfig, refreshScores } = useData();
   const g = ui.group, p = ui.period;
   const list = students.filter((s) => s.group_name === g);
   const draftKey = `exam:${g}:${p}`;
+  const setup = examSetup(examConfig, g, p);
+  const cols = examColumns(setup);
+  const colsKey = cols.join("|");
 
   // pending[studentId][skill] = value (0-100) or "" for not evaluated
   const [pending, setPending] = useState({});
@@ -29,7 +32,7 @@ export default function Scores({ ui, setUi }) {
     list.forEach((s) => {
       const detail = scoresDetail(scores, s.id, g, p);
       baseline[s.id] = {};
-      SKILLS.forEach((sk) => { baseline[s.id][sk] = detail[sk] == null ? "" : detail[sk]; });
+      cols.forEach((sk) => { baseline[s.id][sk] = detail[sk] == null ? "" : detail[sk]; });
     });
     baselineRef.current = baseline;
     const draft = loadDraft(draftKey);
@@ -45,7 +48,7 @@ export default function Scores({ ui, setUi }) {
       setMsg(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [g, p, scores, students]);
+  }, [g, p, scores, students, colsKey]);
 
   useEffect(() => {
     function handler(e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } }
@@ -63,16 +66,29 @@ export default function Scores({ ui, setUi }) {
   }
   function liveAvg(studentId) {
     const map = pending[studentId] || {};
-    const vals = SKILLS.map((sk) => map[sk]).filter((v) => v !== "" && v != null).map(Number);
+    const vals = cols.map((sk) => map[sk]).filter((v) => v !== "" && v != null).map(Number);
     if (!vals.length) return null;
     return round1(vals.reduce((a, b) => a + b, 0) / vals.length);
+  }
+  async function saveSetup(mode, skills) {
+    if (mode === "skills" && !skills.length) { setMsg({ type: "err", text: "Elige al menos una habilidad." }); return; }
+    try {
+      await examConfigApi.save(g, p, mode, skills);
+      await refreshScores();
+    } catch (e) {
+      setMsg({ type: "err", text: "No se pudo guardar la configuración: ejecuta primero migration_010_exam_setup.sql en Supabase. (" + e.message + ")" });
+    }
+  }
+  function toggleSkill(sk) {
+    const next = setup.skills.includes(sk) ? setup.skills.filter((x) => x !== sk) : SKILLS.filter((x) => x === sk || setup.skills.includes(x));
+    saveSetup("skills", next);
   }
   async function save() {
     setSaving(true);
     setMsg(null);
     const rows = [];
     Object.entries(pending).forEach(([studentId, bySkill]) => {
-      Object.entries(bySkill).forEach(([skill, value]) => {
+      Object.entries(bySkill).filter(([skill]) => cols.includes(skill)).forEach(([skill, value]) => {
         const before = (baselineRef.current[studentId] || {})[skill] ?? "";
         if (value !== before) rows.push({ student_id: studentId, group_name: g, period: p, skill, value: value === "" ? null : value });
       });
@@ -100,9 +116,26 @@ export default function Scores({ ui, setUi }) {
     <div>
       <h2>Exam</h2>
       <GroupPeriodPicker ui={ui} setUi={setUi} />
+      <div className="section" style={{ marginTop: 10, paddingTop: 10 }}>
+        <b>Configuración del examen · {g} · {p}</b>
+        <div className="row" style={{ marginTop: 8, marginBottom: 6 }}>
+          <label><input type="radio" checked={setup.mode === "skills"} onChange={() => saveSetup("skills", setup.skills)} /> Por habilidades</label>
+          <label><input type="radio" checked={setup.mode === "overall"} onChange={() => saveSetup("overall", setup.skills)} /> Solo calificación general</label>
+        </div>
+        {setup.mode === "skills" && (
+          <div className="row" style={{ marginBottom: 0 }}>
+            {SKILLS.map((sk) => (
+              <label key={sk}><input type="checkbox" checked={setup.skills.includes(sk)} onChange={() => toggleSkill(sk)} /> {sk}</label>
+            ))}
+          </div>
+        )}
+        <div className="small" style={{ marginTop: 6 }}>Se guarda al instante. Las calificaciones ya capturadas de habilidades que quites no se borran, solo dejan de contar.</div>
+      </div>
       <div className="row">
         <div className="formula" style={{ flex: 1, marginBottom: 0 }}>
-          Overall Average = mean of skills that HAVE been entered. Unevaluated skills are excluded, never counted as 0.
+          {setup.mode === "overall"
+            ? "Exam % = la calificación general capturada (0–100). Vacío = sin evaluar, nunca cuenta como 0."
+            : "Overall Average = mean of the selected skills that HAVE been entered. Unevaluated skills are excluded, never counted as 0."}
         </div>
         <button className="primary" disabled={!dirty || saving} onClick={save}>
           {saving ? "Guardando…" : "💾 Guardar exam"}
@@ -116,15 +149,15 @@ export default function Scores({ ui, setUi }) {
         <CapWrap>
           <table>
             <tbody>
-              <tr><th className="stickyCol">Student</th>{SKILLS.map((s) => <th key={s}>{s}</th>)}<th>Overall Avg</th><th>Status</th></tr>
+              <tr><th className="stickyCol">Student</th>{cols.map((s) => <th key={s}>{s === "Overall" ? "Exam grade" : s}</th>)}{setup.mode === "skills" && <th>Overall Avg</th>}<th>Status</th></tr>
               {list.map((s) => {
                 const map = pending[s.id] || {};
                 const avg = liveAvg(s.id);
-                const missing = SKILLS.filter((sk) => map[sk] === "" || map[sk] == null);
+                const missing = cols.filter((sk) => map[sk] === "" || map[sk] == null);
                 return (
                   <tr key={s.id}>
                     <td className="stickyCol">{s.name}</td>
-                    {SKILLS.map((sk) => (
+                    {cols.map((sk) => (
                       <td key={sk}>
                         <input
                           type="number" min="0" max="100" style={{ maxWidth: 70 }} placeholder="—"
@@ -133,7 +166,7 @@ export default function Scores({ ui, setUi }) {
                         />
                       </td>
                     ))}
-                    <td><b>{avg == null ? "—" : avg + "%"}</b></td>
+                    {setup.mode === "skills" && <td><b>{avg == null ? "—" : avg + "%"}</b></td>}
                     <td className="muted">{missing.length ? `${missing.length} not evaluated` : "complete"}</td>
                   </tr>
                 );
